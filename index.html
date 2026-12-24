@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rangement multi-dossiers</title>
+<meta name="claude:search" content="Outil de rangement où un même élément peut être dans plusieurs dossiers à la fois. Deux espaces : musiques et papiers administratifs. On clique sur des chemises cartonnées colorées pour filtrer et croiser les dossiers, on cherche, on colle une liste, on suit les échéances. Un mode rapide : choisir une ambiance, puis cliquer sur les morceaux ou les fichiers à y mettre. Sorte de gestionnaire d'étiquettes, tags ou index de playlist.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191610);--ink:light-dark(#221c0c,#f6efdc);--soft:light-dark(#645b45,#b9ae94);--line:light-dark(#ddd6c4,#40392a);--desk:light-dark(#ffd24a,#4a3806);--btn:light-dark(#221c0c,#f6efdc);--btnink:light-dark(#fff,#191610);--red:light-dark(#b3261e,#ff9c90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.2;margin:0}p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1.5px solid currentColor;background:none;padding:6px 14px}
+button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700}
+button.quiet{border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-inline:8px}
+input:not([type=checkbox]),textarea{width:100%;min-height:44px;border:1.5px solid var(--soft);border-radius:8px;background:var(--bg);padding:8px 12px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--desk);padding-block:24px 32px}
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:end;margin-bottom:20px}
+.sp{display:flex;border:1.5px solid var(--ink);border-radius:10px;overflow:hidden}.sp button{border:0;border-radius:0}.sp [aria-pressed=true]{background:var(--btn);color:var(--btnink);font-weight:700}
+#folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:22px 14px;padding-top:12px}
+.f{position:relative;min-height:104px;border:0;border-radius:3px 10px 8px 8px;background:var(--c);color:#221c0c;text-align:left;display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;box-shadow:0 3px 0 #0003;transition:transform .15s}
+.f::before{content:"";position:absolute;left:0;top:-11px;width:46%;height:12px;background:var(--c);border-radius:7px 9px 0 0}
+.f b{font-size:18px;line-height:1.15;overflow-wrap:anywhere}.f span{font-size:26px;font-weight:700;line-height:1}
+.f[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 0 0 3px var(--ink),0 9px 0 #0003}
+.f.new{background:none;box-shadow:none;border:2px dashed var(--ink);color:var(--ink);justify-content:center;align-items:center;font-weight:700}.f.new::before{display:none}
+@media(max-width:420px){#folders{grid-template-columns:1fr 1fr}}
+</style>
+<header><div class="w">
+<div class="top"><h1>Rangement</h1><div class="sp" role="group" aria-label="Espace"><button data-sp="musique">Musiques</button><button data-sp="admin">Administratif</button></div></div>
+<div id="folders"></div>
+</div></header>
+<style>
+main{padding-block:22px 110px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;margin-bottom:14px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;min-height:44px}
+#note{color:var(--soft);font-size:15px;margin-bottom:8px}
+#list{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--ink)}
+#list li{display:grid;grid-template-columns:44px minmax(0,1.1fr) minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-bottom:1px solid var(--line);padding-block:8px}
+#list label{display:grid;place-items:center;height:44px}
+.t{overflow-wrap:anywhere}.t b{display:block;line-height:1.25}.t small{font-size:14px;color:var(--soft);display:block}.t .late{color:var(--red);font-weight:700}.done b{text-decoration:line-through;color:var(--soft)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{background:var(--c);color:#221c0c;border-radius:4px 7px 5px 5px;padding:2px 9px;font-size:14px}
+#quick{position:sticky;top:0;z-index:1;background:var(--qc,var(--desk));color:var(--qi,var(--ink));border-radius:10px;padding:10px 14px;margin-bottom:12px;justify-content:space-between}#quick b{font-size:18px}
+#quick button:not(.quiet){background:#221c0c;color:#fff;border-color:#221c0c}
+#list li.qk{display:block;padding:0}.qk button{width:100%;border:0;border-radius:0;min-height:56px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:8px 12px}
+.qk i{width:28px;height:28px;border:2px solid currentColor;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700}.qk [aria-pressed=true]{background:var(--c);color:#221c0c}.qk [aria-pressed=true] small{color:#221c0c}
+.empty{padding:32px 0;color:var(--soft)}
+#bulk{position:fixed;inset:auto 0 0;background:var(--btn);color:var(--btnink);padding:10px 0;z-index:2}
+#toast{position:fixed;left:16px;right:16px;bottom:78px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--btn);color:var(--btnink);border-radius:8px;padding:4px 16px;z-index:3}
+@media(max-width:640px){.bar{grid-template-columns:1fr 1fr}.bar input,#qk{grid-column:1/-1}#list li{grid-template-columns:36px minmax(0,1fr) auto}.tags{grid-column:2/-1;grid-row:2}}
+</style>
+<main class="w">
+<div class="bar"><input id="q" type="search" aria-label="Chercher" autocomplete="off"><button class="main" id="qk">Ranger vite</button><button id="paste">Coller une liste</button><button id="add">Ajouter</button></div>
+<p id="note" role="status">Chargement de ton rangement…</p>
+<div id="quick" class="row" hidden><b id="qt"></b><div class="row"><button id="qf">Choisir des fichiers</button><button class="quiet" id="qend">Terminé</button></div><input id="qfiles" type="file" multiple hidden></div>
+<div class="head"><h2 id="title"></h2><div class="row" id="tools"></div></div>
+<ul id="list"></ul><p style="padding-top:12px"><button id="more" hidden>Afficher la suite</button></p>
+</main>
+<div id="bulk" hidden><div class="w row"><b id="bn"></b><button id="bfile">Ranger dans…</button><button id="bout" hidden></button><button id="bdel">Supprimer</button><button class="quiet" id="bno">Annuler</button></div></div>
+<div id="toast" class="row" role="status" hidden><span></span><button class="quiet" id="undo">Annuler</button></div>
+<style>
+dialog{width:min(560px,calc(100% - 24px));max-height:92%;border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;overflow:auto}dialog::backdrop{background:#000a}
+form{display:grid;gap:14px}.fld{display:grid;gap:4px;font-weight:500}.fld small,.hint{font-weight:400;font-size:14px;color:var(--soft)}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 6px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.pick button{background:var(--c);color:#221c0c;border-color:transparent;opacity:.6}.pick [aria-pressed=true]{opacity:1;border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink);font-weight:700}.pick [aria-pressed=true]::before{content:"✓ "}
+.addf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}textarea{min-height:140px;resize:vertical}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><form id="form" novalidate>
+<h2 id="dt"></h2>
+<label class="fld only-one"><span id="l1"></span><input id="f-title" autocomplete="off"></label>
+<label class="fld only-one"><span id="l2"></span><input id="f-sub" autocomplete="off"></label>
+<label class="fld only-list"><span>Un élément par ligne</span><textarea id="f-list"></textarea><small id="lh"></small></label>
+<label class="fld only-list"><span>Ou choisir des fichiers</span><input id="f-files" type="file" multiple><small>Seuls les noms sont repris. Les fichiers restent chez toi.</small></label>
+<label class="fld only-name"><span>Nom du dossier</span><input id="f-name" autocomplete="off" maxlength="40"></label>
+<fieldset id="pickbox"><legend>Dossiers (autant que tu veux)</legend><div class="pick" id="pick"></div><div class="addf"><input id="f-new" aria-label="Nouveau dossier" placeholder="Nouveau dossier" maxlength="40" autocomplete="off"><button type="button" id="newf">Créer</button></div></fieldset>
+<label class="fld only-one only-admin"><span>Échéance</span><input id="f-date" type="date"></label>
+<label class="fld only-one only-admin"><span>Où se trouve l'original</span><input id="f-place" autocomplete="off" placeholder="Classeur bleu, Mac / Documents…"></label>
+<label class="fld only-one"><span>Lien</span><input id="f-link" type="url" placeholder="https://" autocomplete="off"></label>
+<p id="err" role="alert" style="color:var(--red)" hidden></p>
+<div class="row"><button class="main" id="save">Enregistrer</button><button type="button" class="quiet" id="cancel">Annuler</button><button type="button" class="quiet" id="del" style="margin-left:auto;color:var(--red)">Supprimer</button></div>
+</form></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const COL=['#ff9db0','#8fc7ff','#ff9a5c','#c9b5ff','#f4ead0','#7fd9d0','#ff8574','#e6e05a'];
+const TXT={musique:{one:'musique',l1:'Titre',l2:'Artiste',q:'Chercher un titre, un artiste…',all:'Toutes les musiques',lh:'Format conseillé : Artiste - Titre'},
+admin:{one:'papier',l1:'Nom du papier',l2:'Organisme ou précision',q:'Chercher un papier, un organisme…',all:'Tous les papiers',lh:'Format conseillé : Organisme - Nom du papier'}};
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ex=(sp,title,sub,tags,o={})=>({kind:'item',sp,title,sub,tags,...o});
+const demo=new Map([
+ex('musique','Clair de lune','Claude Debussy',['Douces','Pour travailler','Soir']),
+ex('musique','Gymnopédie n° 1','Erik Satie',['Douces','Pour travailler']),
+ex('musique','Le Printemps','Antonio Vivaldi',['Énergiques','Matin']),
+ex('musique','La Chevauchée des Walkyries','Richard Wagner',['Énergiques','Sport']),
+ex('musique','Boléro','Maurice Ravel',['Énergiques','Pour travailler']),
+ex('musique','Au matin','Edvard Grieg',['Douces','Matin']),
+ex('admin',"Avis d'impôt",'Impôts',['Impôts','Preuves de revenus','À garder longtemps'],{place:'Classeur bleu'}),
+ex('admin','Attestation assurance habitation','Assureur',['Logement','Assurances','À renouveler'],{date:day(24),place:'Mac / Documents'}),
+ex('admin',"Facture d'électricité",'Fournisseur',['Logement','Justificatif de domicile'],{date:day(6)}),
+ex('admin','Contrôle technique','Garage',['Voiture','À renouveler'],{date:day(-3),place:'Boîte à gants'}),
+ex('admin','Bail signé','Propriétaire',['Logement','À garder longtemps'],{place:'Classeur bleu'})
+].map((x,i)=>['demo'+i,{...x,at:i}]));
+let own=new Map(),db=null,base='',ready=false,mem=false,sp='musique',sel=[],any=false,q='',late=false,max=200,chk=new Set(),D=null,last=null,tt,quick=false;const busy=new Map();
+try{const s=JSON.parse(localStorage.getItem('rangement')||'{}');if(TXT[s.sp])sp=s.sp}catch{}
+const isDemo=()=>ready&&![...own.values()].some(x=>x.sp===sp);
+const src=()=>!ready?new Map():isDemo()?demo:own;
+const mine=()=>[...src()].filter(([,x])=>x.sp===sp);
+const items=()=>mine().filter(([,x])=>x.kind==='item');
+const folders=()=>{const n=new Map();for(const[,x]of mine())if(x.kind==='dossier'){if(!n.has(x.name))n.set(x.name,0)}else for(const t of x.tags||[])n.set(t,(n.get(t)||0)+1);return[...n].sort((a,b)=>a[0].localeCompare(b[0],'fr'))};
+const color=t=>{const i=folders().findIndex(f=>f[0]===t);return COL[(i<0?0:i)%COL.length]};
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fd=d=>{const[a,b,c]=d.split('-');return new Date(a,b-1,c).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})};
+
+// Ecritures : une liste d'operations [id, objet ou null]
+async function write(ops){
+  if(!ops.length)return true;
+  if(isDemo()&&ops.every(([i])=>demo.has(i))){for(const[i,v]of ops)v?demo.set(i,v):demo.delete(i);render();return true}
+  if(!db){for(const[i,v]of ops)v?own.set(i,v):own.delete(i);render();return true}
+  let k=0,bad=null;const run=async()=>{while(k<ops.length&&!bad){const[i,v]=ops[k++];const go=()=>v?db.doc(base+'/'+i).set(v):db.doc(base+'/'+i).delete();
+    try{await go()}catch(e){if(e?.code==='unavailable'||e?.code==='resource_exhausted'){await new Promise(r=>setTimeout(r,1500+Math.random()*1000));try{await go()}catch(e2){bad=e2}}else bad=e}
+    if(ops.length>20&&!bad)say('Enregistrement : '+k+' sur '+ops.length)}};
+  await Promise.all([run(),run(),run()]);
+  if(bad){say(bad.code==='quota_exceeded'?"L'espace est plein : supprime des éléments avant d'en ajouter.":"Tout n'a pas pu être enregistré. Vérifie la connexion et réessaie.");return false}
+  if(ops.length>20)say(ops.length+' éléments enregistrés');return true}
+function say(m,back){last=back||null;$('toast').firstElementChild.textContent=m;$('undo').hidden=!back;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,back?9000:4500)}
+async function change(ops,msg){const m=src(),back=ops.map(([i])=>[i,m.get(i)||null]);if(await write(ops)&&msg)say(msg,back)}
+
+function found(){const n=norm(q).split(/\s+/).filter(Boolean),now=day(0);
+  return items().filter(([,x])=>{const T=x.tags||[];
+    if(!quick&&sel.length&&!(sel[0]===''?!T.length:any?sel.some(t=>T.includes(t)):sel.every(t=>T.includes(t))))return false;
+    if(late&&(x.done||!x.date||x.date>day(30)))return false;
+    const h=norm([x.title,x.sub,x.place,...T].join(' '));return n.every(w=>h.includes(w))})
+  .sort(([,a],[,b])=>sp==='admin'&&(a.done?1:0)-(b.done?1:0)||sp==='admin'&&(a.date||'9')!==(b.date||'9')&&((a.date||'9')<(b.date||'9')?-1:1)||String(a.title).localeCompare(String(b.title),'fr'))}
+function render(){
+  const act=document.activeElement?.dataset?.k,F=folders(),names=F.map(f=>f[0]);
+  sel=sel.filter(t=>t===''||names.includes(t));const ids=new Set(items().map(x=>x[0]));for(const c of chk)if(!ids.has(c))chk.delete(c);
+  document.querySelectorAll('[data-sp]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sp===sp));
+  const none=items().filter(([,x])=>!(x.tags||[]).length).length;
+  $('folders').innerHTML=F.map(([t,n],i)=>`<button class="f" data-k="f${esc(t)}" data-f="${esc(t)}" style="--c:${COL[i%COL.length]}" aria-pressed="${sel.includes(t)}"><b>${esc(t)}</b><span>${n}</span></button>`).join('')
+   +(none?`<button class="f" data-k="none" data-f="" style="--c:#d9d4c7" aria-pressed="${sel[0]===''}"><b>Pas encore rangé</b><span>${none}</span></button>`:'')+(ready?'<button class="f new" data-k="new" id="nf">Nouveau dossier</button>':'');
+  $('q').placeholder=TXT[sp].q;$('add').disabled=$('paste').disabled=!ready;
+  if(ready)$('note').textContent=isDemo()?'Exemples pour essayer. Ils disparaissent dès ton premier ajout.':mem?"Enregistrement indisponible ici : ce que tu ajoutes sera perdu à la fermeture.":'';
+  $('note').hidden=!$('note').textContent;
+  const L=ready?found():[];
+  const qt=quick?sel[0]:'';$('quick').hidden=!quick;$('qk').hidden=quick;$('qt').textContent=qt?'« '+qt+' » : clique sur ce que tu veux y mettre':"Choisis d'abord un dossier au-dessus";$('qf').hidden=!qt;
+  $('quick').style.setProperty('--qc',qt?color(qt):'var(--desk)');$('quick').style.setProperty('--qi',qt?'#221c0c':'var(--ink)');$('qk').disabled=!ready;
+  $('title').textContent=quick?(qt?mine().filter(([,x])=>(x.tags||[]).includes(qt)).length+' dans ce dossier, sur '+items().length:''):ready?(sel.length?(sel[0]===''?'Pas encore rangé':sel.join(any?' ou ':' + ')):TXT[sp].all)+' ('+L.length+')':'';
+  $('tools').innerHTML=quick?'':(sel.length>1?`<button data-k="any" id="any">${any?'Croiser : dans tous':'Élargir : dans au moins un'}</button>`:'')
+   +(sel.length===1&&sel[0]?'<button class="quiet" data-k="ren" id="ren">Modifier le dossier</button>':'')
+   +(sp==='admin'&&ready?`<button data-k="late" id="late" aria-pressed="${late}" ${late?'class="main"':''}>Échéances à 30 jours</button>`:'')
+   +(L.length?'<button class="quiet" data-k="copy" id="copy">Copier la liste</button>':'')
+   +(sel.length||late?'<button class="quiet" data-k="all" id="all">Tout voir</button>':'');
+  const now=day(0);
+  $('list').innerHTML=quick&&!qt?'':L.slice(0,max).map(([i,x])=>{
+   if(quick){const on=(x.tags||[]).includes(qt);return `<li class="qk"><button data-t="${esc(i)}" data-k="t${esc(i)}" aria-pressed="${on}" style="--c:${color(qt)}"><i aria-hidden="true">${on?'✓':''}</i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button></li>`}const url=/^https:\/\//i.test(x.link||'')?x.link:'';
+   return `<li class="${x.done?'done':''}"><label><input type="checkbox" data-c="${esc(i)}" data-k="c${esc(i)}" ${chk.has(i)?'checked':''} aria-label="Sélectionner ${esc(x.title)}"></label>
+   <div class="t"><b>${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.title)}</a>`:esc(x.title)}</b><small>${esc([x.sub,x.place].filter(Boolean).join(', '))}</small>${x.date?`<small class="${!x.done&&x.date<now?'late':''}">${x.done?'Fait, échéance':x.date<now?'En retard, prévu':'Échéance'} le ${esc(fd(x.date))}</small>`:''}</div>
+   <div class="tags">${(x.tags||[]).map(t=>`<span class="tag" style="--c:${color(t)}">${esc(t)}</span>`).join('')}</div>
+   <div class="row" style="gap:0">${x.date?`<button class="quiet" data-done="${esc(i)}" data-k="d${esc(i)}">${x.done?'Refaire':'Fait'}</button>`:''}<button class="quiet" data-e="${esc(i)}" data-k="e${esc(i)}" aria-label="Modifier ${esc(x.title)}">Modifier</button></div></li>`}).join('')
+   ||(ready?`<li style="display:block" class="empty">Rien ici pour le moment. ${sel.length>1&&!any?'Aucun élément n’est dans tous ces dossiers à la fois.':'Change de dossier ou ajoute un élément.'}</li>`:'');
+  $('more').hidden=L.length<=max||(quick&&!qt);
+  $('bulk').hidden=!chk.size;$('bn').textContent=chk.size+(chk.size>1?' sélectionnés':' sélectionné');
+  $('bout').hidden=!(sel.length===1&&sel[0]);$('bout').textContent='Retirer de « '+sel[0]+' »';
+  if(act)[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===act)?.focus({preventScroll:true})}
+
+// Fenetre : one (ajout, modif), list, bulk, name (dossier)
+function picks(){const all=[...new Set([...(D.own?[]:folders().map(f=>f[0])),...D.tags,...D.extra])];
+  $('pick').innerHTML=all.map(t=>`<button type="button" data-p="${esc(t)}" style="--c:${color(t)}" aria-pressed="${D.tags.includes(t)}">${esc(t)}</button>`).join('')}
+const FI=['title','sub','date','place','link','list','name','new'];
+function open_(mode,id,saved){
+  const x=id&&mode==='one'?src().get(id):null;if(id&&mode==='one'&&!x)return;
+  D={mode,id:id||null,tags:x?[...x.tags||[]]:mode==='bulk'||mode==='name'?[]:sel.filter(Boolean),extra:[]};
+  for(const f of FI)$('f-'+f).value=x?.[f]||'';$('f-files').value='';
+  if(mode==='name'&&id)$('f-name').value=id;
+  if(saved){D.tags=saved.tags;D.extra=saved.extra;for(const f of FI)$('f-'+f).value=saved.v[f]||''}
+  const t=TXT[sp];$('l1').textContent=t.l1;$('l2').textContent=t.l2;$('lh').textContent=t.lh;$('err').hidden=true;
+  $('dt').textContent={one:id?'Modifier':sp==='admin'?'Ajouter un papier':'Ajouter une musique',list:'Coller une liste',bulk:'Ranger la sélection dans',name:id?'Modifier le dossier':'Nouveau dossier'}[mode];
+  for(const m of['one','list','name'])document.querySelectorAll('.only-'+m).forEach(e=>e.hidden=mode!==m||(e.classList.contains('only-admin')&&sp!=='admin'));
+  $('pickbox').hidden=mode==='name';$('del').hidden=!(id&&(mode==='one'||mode==='name'));$('del').textContent=mode==='name'?'Supprimer le dossier':'Supprimer';
+  picks();if(!$('dlg').open)$('dlg').showModal()}
+const fail=m=>{$('err').textContent=m;$('err').hidden=false};
+function takeNew(){const n=$('f-new').value.trim();if(!n)return;const same=[...folders().map(f=>f[0]),...D.extra].find(t=>norm(t)===norm(n))||n;D.extra.push(same);if(!D.tags.includes(same))D.tags.push(same);$('f-new').value='';picks()}
+const clean=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==''&&v!=null));
+async function submit(){
+  takeNew();const v=Object.fromEntries(FI.map(f=>[f,$('f-'+f).value.trim()])),{mode,id,tags}=D,m=src();let ops=[],msg='';
+  if(mode==='one'){if(!v.title)return fail('Il manque le nom.');if(v.link&&!/^https:\/\//i.test(v.link))return fail('Le lien doit commencer par https://');
+    const o=m.get(id);ops=[[id||uid(),clean({kind:'item',sp,title:v.title,sub:v.sub,date:v.date,place:v.place,link:v.link,tags,done:o?.done||false,at:o?.at||Date.now()})]];msg=id?'Modifié':'Ajouté'}
+  if(mode==='list'){const have=new Set(isDemo()?[]:items().map(([,x])=>norm(x.title+'|'+(x.sub||''))));let dup=0;
+    for(const l of v.list.split('\n').map(s=>s.trim()).filter(Boolean)){const p=l.split(/\s+[-–—]\s+/),title=(p.length>1?p.slice(1).join(' - '):l).slice(0,300),sub=p.length>1?p[0].slice(0,300):'',k=norm(title+'|'+sub);if(have.has(k)){dup++;continue}have.add(k);ops.push([uid()+ops.length,clean({kind:'item',sp,title,sub,tags,at:Date.now()})])}
+    if(!ops.length)return fail(dup?'Tout est déjà dans ton rangement.':'Colle au moins une ligne.');msg=ops.length+(ops.length>1?' ajoutés':' ajouté')+(dup?', '+dup+' déjà présents ignorés':'')}
+  if(mode==='bulk'){if(!tags.length)return fail('Choisis au moins un dossier.');ops=[...chk].map(i=>[i,{...m.get(i),tags:[...new Set([...m.get(i).tags||[],...tags])]}]);msg='Rangé';chk.clear()}
+  if(mode==='name'){const n=v.name;if(!n)return fail('Il manque le nom.');if((isDemo()&&!id?[]:folders()).some(f=>norm(f[0])===norm(n)&&f[0]!==id))return fail('Ce dossier existe déjà.');
+    if(id){ops=mine().flatMap(([i,x])=>x.kind==='dossier'?x.name===id?[[i,{...x,name:n}]]:[]:(x.tags||[]).includes(id)?[[i,{...x,tags:x.tags.map(t=>t===id?n:t)}]]:[]);sel=[];msg='Dossier renommé'}
+    else{ops=[[uid(),{kind:'dossier',sp,name:n}]];msg='Dossier créé'}}
+  $('dlg').close();await change(ops,msg)}
+$('form').onsubmit=e=>{e.preventDefault();submit()};
+$('cancel').onclick=()=>$('dlg').close();$('dlg').onclose=()=>{D=null};
+$('newf').onclick=takeNew;$('f-new').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.preventDefault();takeNew()}};
+$('pick').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const t=b.dataset.p;D.tags=D.tags.includes(t)?D.tags.filter(x=>x!==t):[...D.tags,t];b.setAttribute('aria-pressed',D.tags.includes(t))};
+$('f-files').onchange=e=>{const n=[...e.target.files].map(f=>f.name.replace(/\.[^.]{1,5}$/,'').replace(/_/g,' '));$('f-list').value=[$('f-list').value.trim(),...n].filter(Boolean).join('\n')};
+$('del').onclick=()=>{const{mode,id}=D;$('dlg').close();
+  if(mode==='one')return change([[id,null]],'Supprimé');
+  sel=[];change(mine().flatMap(([i,x])=>x.kind==='dossier'?x.name===id?[[i,null]]:[]:(x.tags||[]).includes(id)?[[i,{...x,tags:x.tags.filter(t=>t!==id)}]]:[]),'Dossier supprimé, son contenu est gardé')};
+document.querySelector('.sp').onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;sp=b.dataset.sp;quick=false;sel=[];chk.clear();late=false;max=200;q=$('q').value='';try{localStorage.setItem('rangement',JSON.stringify({sp}))}catch{}render()};
+$('folders').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='nf')return open_('name');const t=b.dataset.f;max=200;if(quick){if(t){sel=[t];render()}return}
+  sel=t===''?(sel[0]===''?[]:['']):sel.includes(t)?sel.filter(x=>x!==t):[...sel.filter(Boolean),t];render()};
+$('tools').onclick=async e=>{const i=e.target.id;if(i==='any')any=!any;else if(i==='ren')return open_('name',sel[0]);else if(i==='late')late=!late;else if(i==='all'){sel=[];late=false}
+  else if(i==='copy'){const t=found().map(([,x])=>[x.sub,x.title].filter(Boolean).join(' - ')).join('\n');try{await navigator.clipboard.writeText(t);say('Liste copiée')}catch{say('La copie a été refusée par le navigateur.')}return}else return;render()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)return tap(b.dataset.t);if(b.dataset.e)open_('one',b.dataset.e);else if(b.dataset.done){const i=b.dataset.done,x=src().get(i);change([[i,{...x,done:!x.done}]],x.done?'Remis à faire':'Marqué comme fait')}};
+// Mode rapide : un clic range ou retire. Les ecritures d'un meme element se suivent.
+function tap(i){const t=sel[0],go=()=>{const x=src().get(i);if(!x)return;const T=x.tags||[];return write([[i,{...x,tags:T.includes(t)?T.filter(y=>y!==t):[...T,t]}]])};
+  const p=busy.has(i)?busy.get(i).then(go):Promise.resolve(go());busy.set(i,p);p.finally(()=>{if(busy.get(i)===p)busy.delete(i)})}
+$('qk').onclick=()=>{quick=true;late=false;chk.clear();sel=sel.filter(Boolean).slice(0,1);render()};
+$('qend').onclick=()=>{quick=false;q=$('q').value='';render()};
+$('qf').onclick=()=>{$('qfiles').accept=sp==='musique'?'audio/*':'';$('qfiles').click()};
+$('qfiles').onchange=e=>{const t=sel[0],names=[...e.target.files].map(f=>f.name.replace(/\.[^.]{1,5}$/,'').replace(/_/g,' ').replace(/^\d{1,3}\s*[-.)]\s*/,'').trim()).filter(Boolean);e.target.value='';if(!names.length||!t)return;
+  const was=isDemo(),have=new Map(was?[]:items().map(([i,x])=>[norm(x.title+'|'+(x.sub||'')),i])),ops=new Map();
+  if(was)for(const[n]of folders())ops.set(uid()+ops.size,{kind:'dossier',sp,name:n});
+  let c=0;for(const l of names){const p=l.split(/\s+[-–—]\s+/),title=(p.length>1?p.slice(1).join(' - '):l).slice(0,300),sub=p.length>1?p[0].slice(0,300):'',k=norm(title+'|'+sub),i=have.get(k);
+    if(i){const x=ops.get(i)||src().get(i);if(x&&!(x.tags||[]).includes(t)){ops.set(i,{...x,tags:[...x.tags||[],t]});c++}}else{const n=uid()+ops.size;have.set(k,n);ops.set(n,clean({kind:'item',sp,title,sub,tags:[t],at:Date.now()}));c++}}
+  c?change([...ops],c+(c>1?' rangés':' rangé')+' dans « '+t+' »'):say('Déjà dans ce dossier')};
+$('list').onchange=e=>{const i=e.target.dataset.c;if(i){e.target.checked?chk.add(i):chk.delete(i);render()}};
+$('q').oninput=e=>{q=e.target.value;max=200;render()};$('more').onclick=()=>{max+=200;render()};
+$('add').onclick=()=>open_('one');$('paste').onclick=()=>open_('list');
+$('bfile').onclick=()=>open_('bulk');$('bno').onclick=()=>{chk.clear();render()};
+$('bdel').onclick=()=>{const o=[...chk].map(i=>[i,null]);chk.clear();change(o,o.length+(o.length>1?' supprimés':' supprimé'))};
+$('bout').onclick=()=>{const t=sel[0],m=src(),o=[...chk].map(i=>[i,{...m.get(i),tags:(m.get(i).tags||[]).filter(x=>x!==t)}]);chk.clear();change(o,'Retiré du dossier')};
+$('undo').onclick=()=>{const b=last;$('toast').hidden=true;if(b){last=null;
+  if(b.every(([i])=>i.startsWith('demo'))){for(const[i,v]of b)v&&demo.set(i,v);render()}else write(b)}};
+
+const hot=window.claude?.hot;let keep=null;
+hot?.snapshot?.(()=>({sp,sel,any,q,late,quick,d:$('dlg').open&&D?{mode:D.mode,id:D.id,tags:D.tags,extra:D.extra,chk:[...chk],v:Object.fromEntries(FI.map(f=>[f,$('f-'+f).value]))}:null}));
+const start=s=>{if(TXT[s?.sp]){sp=s.sp;sel=s.sel||[];any=!!s.any;late=!!s.late;quick=!!s.quick;q=$('q').value=s.q||'';keep=s}render()};
+hot?.ready?hot.ready(start):start(hot?.data);
+const go=()=>{const first=!ready;ready=true;if(first&&keep)sel=keep.sel||[];if(first&&keep?.d){(keep.d.chk||[]).forEach(i=>chk.add(i));render();open_(keep.d.mode,keep.d.id,keep.d)}else render()};
+(async()=>{
+  const slow=setTimeout(()=>{if(!ready)$('note').textContent='Le chargement prend plus de temps que prévu. Ton rangement apparaîtra ici dès que possible.'},10000);
+  try{const c=window.claude;const[d,u]=c?.use?await Promise.all([c.use('db'),c.use('user')]):[];const id=await u?.id?.();
+    if(!d||!id){clearTimeout(slow);mem=true;return go()}
+    db=d;base='data/users/'+id;
+    db.collection(base).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty&&!ready)return;clearTimeout(slow);own=new Map(s.docs.map(x=>[x.id,x.data()]).filter(([,x])=>x&&TXT[x.sp]));go()},
+      ()=>{clearTimeout(slow);$('note').hidden=false;$('note').textContent='Connexion au rangement perdue. Recharge la page pour continuer.';$('add').disabled=$('paste').disabled=true});
+  }catch{clearTimeout(slow);if(!db){mem=true;go()}}
+})();
+}
+</script></body></html>
