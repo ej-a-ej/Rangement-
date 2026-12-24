@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rangement multi-dossiers</title>
-<meta name="claude:search" content="Outil de rangement où un même élément peut être dans plusieurs dossiers à la fois. Deux espaces : musiques et papiers administratifs. On clique sur des chemises cartonnées colorées pour filtrer et croiser les dossiers, on cherche, on colle une liste, on suit les échéances. Un mode rapide : choisir une ambiance, puis cliquer sur les morceaux ou les fichiers à y mettre. Sorte de gestionnaire d'étiquettes, tags ou index de playlist.">
+<meta name="claude:search" content="Outil de rangement où un même élément peut être dans plusieurs dossiers à la fois. Deux espaces : musiques et papiers administratifs. On clique sur des chemises cartonnées colorées pour filtrer et croiser les dossiers, on cherche, on colle une liste, on suit les échéances. Un mode rapide : choisir une ambiance, puis cliquer sur les morceaux ou les fichiers à y mettre. Un lecteur joue les fichiers audio choisis, dossier par dossier. Sorte de gestionnaire d'étiquettes, tags ou index de playlist.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#191610);--ink:light-dark(#221c0c,#f6efdc);--soft:light-dark(#645b45,#b9ae94);--line:light-dark(#ddd6c4,#40392a);--desk:light-dark(#ffd24a,#4a3806);--btn:light-dark(#221c0c,#f6efdc);--btnink:light-dark(#fff,#191610);--red:light-dark(#b3261e,#ff9c90)}
@@ -39,7 +39,7 @@ header{background:var(--desk);padding-block:24px 32px}
 <div id="folders"></div>
 </div></header>
 <style>
-main{padding-block:22px 110px}
+main{padding-block:22px 200px}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;margin-bottom:14px}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;min-height:44px}
 #note{color:var(--soft);font-size:15px;margin-bottom:8px}
@@ -50,11 +50,16 @@ main{padding-block:22px 110px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tag{background:var(--c);color:#221c0c;border-radius:4px 7px 5px 5px;padding:2px 9px;font-size:14px}
 #quick{position:sticky;top:0;z-index:1;background:var(--qc,var(--desk));color:var(--qi,var(--ink));border-radius:10px;padding:10px 14px;margin-bottom:12px;justify-content:space-between}#quick b{font-size:18px}
 #quick button:not(.quiet){background:#221c0c;color:#fff;border-color:#221c0c}
-#list li.qk{display:block;padding:0}.qk button{width:100%;border:0;border-radius:0;min-height:56px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:8px 12px}
+#list li.qk{display:flex;gap:8px;padding:0}.qk [data-t]{flex:1;width:100%;border:0;border-radius:0;min-height:56px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:8px 12px}
 .qk i{width:28px;height:28px;border:2px solid currentColor;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700}.qk [aria-pressed=true]{background:var(--c);color:#221c0c}.qk [aria-pressed=true] small{color:#221c0c}
 .empty{padding:32px 0;color:var(--soft)}
-#bulk{position:fixed;inset:auto 0 0;background:var(--btn);color:var(--btnink);padding:10px 0;z-index:2}
-#toast{position:fixed;left:16px;right:16px;bottom:78px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--btn);color:var(--btnink);border-radius:8px;padding:4px 16px;z-index:3}
+#dock{position:fixed;inset:auto 0 0;z-index:3;pointer-events:none}#dock>*{pointer-events:auto}#bulk{background:var(--btn);color:var(--btnink);padding:10px 0}
+#player{background:var(--desk);color:var(--ink);border-top:2px solid var(--ink);padding:8px 0}#player .w{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+#pt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.seek{display:flex;gap:8px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums}.seek input{flex:1;padding:0;min-height:28px;border:0;background:none;accent-color:var(--ink)}
+.ic{width:44px;height:44px;padding:0;border-radius:50%;display:inline-grid;place-items:center;flex:none}.ic svg{width:20px;height:20px;fill:currentColor;pointer-events:none}.ic.off{border-style:dashed;color:var(--soft)}.ic.on,#pp{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+#shuf[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+@media(max-width:640px){#player .w{grid-template-columns:minmax(0,1fr) auto}#player .mid{grid-column:1/-1;grid-row:1}}
+#toast{margin:0 auto 12px;width:fit-content;max-width:calc(100% - 32px);background:var(--btn);color:var(--btnink);border-radius:8px;padding:4px 16px}
 @media(max-width:640px){.bar{grid-template-columns:1fr 1fr}.bar input,#qk{grid-column:1/-1}#list li{grid-template-columns:36px minmax(0,1fr) auto}.tags{grid-column:2/-1;grid-row:2}}
 </style>
 <main class="w">
@@ -64,8 +69,11 @@ main{padding-block:22px 110px}
 <div class="head"><h2 id="title"></h2><div class="row" id="tools"></div></div>
 <ul id="list"></ul><p style="padding-top:12px"><button id="more" hidden>Afficher la suite</button></p>
 </main>
+<div id="dock"><div id="toast" class="row" role="status" hidden><span></span><button class="quiet" id="undo">Annuler</button></div>
 <div id="bulk" hidden><div class="w row"><b id="bn"></b><button id="bfile">Ranger dans…</button><button id="bout" hidden></button><button id="bdel">Supprimer</button><button class="quiet" id="bno">Annuler</button></div></div>
-<div id="toast" class="row" role="status" hidden><span></span><button class="quiet" id="undo">Annuler</button></div>
+<div id="player" role="region" aria-label="Lecteur" hidden><div class="w"><div class="row" style="flex-wrap:nowrap"><button class="ic" id="pv" aria-label="Morceau précédent"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button><button class="ic" id="pp" aria-label="Pause"></button><button class="ic" id="nx" aria-label="Morceau suivant"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button></div>
+<div class="mid"><span id="pt"></span><div class="seek"><span id="p0">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position dans le morceau"><span id="p1">0:00</span></div></div>
+<div class="row" style="flex-wrap:nowrap"><button id="shuf" aria-pressed="false">Mélanger</button><button class="quiet" id="px">Fermer</button></div></div></div></div><input id="afile" type="file" accept="audio/*" multiple hidden><audio id="au"></audio>
 <style>
 dialog{width:min(560px,calc(100% - 24px));max-height:92%;border:0;border-radius:12px;background:var(--bg);color:var(--ink);padding:22px;overflow:auto}dialog::backdrop{background:#000a}
 form{display:grid;gap:14px}.fld{display:grid;gap:4px;font-weight:500}.fld small,.hint{font-weight:400;font-size:14px;color:var(--soft)}
@@ -78,7 +86,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 6px}
 <label class="fld only-one"><span id="l1"></span><input id="f-title" autocomplete="off"></label>
 <label class="fld only-one"><span id="l2"></span><input id="f-sub" autocomplete="off"></label>
 <label class="fld only-list"><span>Un élément par ligne</span><textarea id="f-list"></textarea><small id="lh"></small></label>
-<label class="fld only-list"><span>Ou choisir des fichiers</span><input id="f-files" type="file" multiple><small>Seuls les noms sont repris. Les fichiers restent chez toi.</small></label>
+<label class="fld only-list"><span>Ou choisir des fichiers</span><input id="f-files" type="file" multiple><small id="fh"></small></label>
 <label class="fld only-name"><span>Nom du dossier</span><input id="f-name" autocomplete="off" maxlength="40"></label>
 <fieldset id="pickbox"><legend>Dossiers (autant que tu veux)</legend><div class="pick" id="pick"></div><div class="addf"><input id="f-new" aria-label="Nouveau dossier" placeholder="Nouveau dossier" maxlength="40" autocomplete="off"><button type="button" id="newf">Créer</button></div></fieldset>
 <label class="fld only-one only-admin"><span>Échéance</span><input id="f-date" type="date"></label>
@@ -133,6 +141,38 @@ async function write(ops){
   if(bad){say(bad.code==='quota_exceeded'?"L'espace est plein : supprime des éléments avant d'en ajouter.":"Tout n'a pas pu être enregistré. Vérifie la connexion et réessaie.");return false}
   if(ops.length>20)say(ops.length+' éléments enregistrés');return true}
 function say(m,back){last=back||null;$('toast').firstElementChild.textContent=m;$('undo').hidden=!back;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,back?9000:4500)}
+// Audio : garde sur cet appareil (IndexedDB), jamais envoye en ligne
+const fname=n=>n.replace(/\.[^.]{1,5}$/,'').replace(/_/g,' ').replace(/^\d{1,3}\s*[-.)]\s*/,'').trim();
+const parse=l=>{const p=l.split(/\s+[-–—]\s+/);return{title:(p.length>1?p.slice(1).join(' - '):l).slice(0,300),sub:p.length>1?p[0].slice(0,300):''}};
+const akey=x=>x.fk||norm(x.title+'|'+(x.sub||''));
+const MEM=new Map(),HAS=new Set();
+const idb=new Promise(ok=>{try{const q=indexedDB.open('rangement-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)}catch{ok(null)}});
+const tx=async(m,f)=>{const d=await idb;if(!d)throw 0;return new Promise((ok,no)=>{const t=d.transaction('f',m),q=f(t.objectStore('f'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+const loaded=tx('readonly',o=>o.getAllKeys()).then(k=>{k.forEach(x=>HAS.add(x));render()},()=>{});
+async function attach(pairs){let bad=0;try{navigator.storage?.persist?.()?.catch?.(()=>{})}catch{}
+  for(const[k,f]of pairs){MEM.set(k,f);HAS.add(k)}render();
+  for(const[k,f]of pairs)try{await tx('readwrite',o=>o.put(f,k));MEM.delete(k)}catch{bad++}
+  if(bad)say(bad+(bad>1?' sons n’ont pas pu être gardés':' son n’a pas pu être gardé')+' sur cet appareil : à rechoisir la prochaine fois.')}
+let purged=false;async function purge(){if(purged)return;purged=true;await loaded;const k=new Set([...own.values()].filter(x=>x.sp==='musique'&&x.kind==='item').map(akey));if(!k.size)return;
+  for(const h of[...HAS])if(!k.has(h)&&!MEM.has(h)){HAS.delete(h);tx('readwrite',o=>o.delete(h)).catch(()=>{})}}
+const PLAY='<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+const au=$('au');let queue=[],cur=null,shuffle=false,want=null,url='',turn=0;
+const all=i=>own.get(i)||demo.get(i);
+const pbtn=(i,x)=>{const h=HAS.has(akey(x)),on=cur===i&&!au.paused;return `<button class="ic ${h?cur===i?'on':'':'off'}" data-play="${esc(i)}" data-k="p${esc(i)}" aria-label="${on?'Pause':h?'Écouter':'Choisir le fichier son de'} ${esc(x.title)}">${on?PAUSE:PLAY}</button>`};
+async function play(i){const x=all(i);if(!x)return;const n=++turn;let f=MEM.get(akey(x));if(!f)try{f=await tx('readonly',o=>o.get(akey(x)))}catch{}
+  if(n!==turn)return;if(!f){HAS.delete(akey(x));render();return say('Le son n’est plus sur cet appareil. Clique sur le bouton de lecture pour le rechoisir.')}
+  cur=i;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);au.src=url;$('player').hidden=false;$('pt').textContent=[x.title,x.sub].filter(Boolean).join(', ');
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:x.title,artist:x.sub||''})}catch{}
+  try{await au.play()}catch(e){if(e.name==='NotAllowedError')say('Appuie sur le bouton de lecture en bas pour démarrer.')}render()}
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const line=()=>found().filter(([,x])=>HAS.has(akey(x))).map(x=>x[0]);
+function startAt(i){queue=line();if(shuffle)queue=mix(queue);if(i){if(shuffle)queue=[i,...queue.filter(x=>x!==i)]}else i=queue[0];if(i)play(i)}
+function step(d){const q=queue.filter(i=>all(i)&&HAS.has(akey(all(i)))),k=q.indexOf(cur);queue=q;if(d<0&&au.currentTime>4){au.currentTime=0;return}const n=q[k+d];if(n)play(n);else if(d>0){au.pause();au.currentTime=0}}
+const mm=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
+const state=()=>{$('pp').innerHTML=au.paused?PLAY:PAUSE;$('pp').setAttribute('aria-label',au.paused?'Lecture':'Pause');render()};
+au.onplay=au.onpause=state;au.onended=()=>step(1);
+au.ontimeupdate=au.onloadedmetadata=()=>{$('p0').textContent=mm(au.currentTime);$('p1').textContent=mm(au.duration);if(isFinite(au.duration))$('seek').value=au.currentTime/au.duration*1000||0};
+au.onerror=()=>{if(au.getAttribute('src'))say('Ce navigateur ne sait pas lire ce fichier.')};
 async function change(ops,msg){const m=src(),back=ops.map(([i])=>[i,m.get(i)||null]);if(await write(ops)&&msg)say(msg,back)}
 
 function found(){const n=norm(q).split(/\s+/).filter(Boolean),now=day(0);
@@ -155,18 +195,18 @@ function render(){
   const qt=quick?sel[0]:'';$('quick').hidden=!quick;$('qk').hidden=quick;$('qt').textContent=qt?'« '+qt+' » : clique sur ce que tu veux y mettre':"Choisis d'abord un dossier au-dessus";$('qf').hidden=!qt;
   $('quick').style.setProperty('--qc',qt?color(qt):'var(--desk)');$('quick').style.setProperty('--qi',qt?'#221c0c':'var(--ink)');$('qk').disabled=!ready;
   $('title').textContent=quick?(qt?mine().filter(([,x])=>(x.tags||[]).includes(qt)).length+' dans ce dossier, sur '+items().length:''):ready?(sel.length?(sel[0]===''?'Pas encore rangé':sel.join(any?' ou ':' + ')):TXT[sp].all)+' ('+L.length+')':'';
-  $('tools').innerHTML=quick?'':(sel.length>1?`<button data-k="any" id="any">${any?'Croiser : dans tous':'Élargir : dans au moins un'}</button>`:'')
+  $('tools').innerHTML=(sp==='musique'&&L.some(([,x])=>HAS.has(akey(x)))&&!quick?'<button class="main" data-k="pa" id="pa">Tout écouter</button>':'')+(quick?'':(sel.length>1?`<button data-k="any" id="any">${any?'Croiser : dans tous':'Élargir : dans au moins un'}</button>`:'')
    +(sel.length===1&&sel[0]?'<button class="quiet" data-k="ren" id="ren">Modifier le dossier</button>':'')
    +(sp==='admin'&&ready?`<button data-k="late" id="late" aria-pressed="${late}" ${late?'class="main"':''}>Échéances à 30 jours</button>`:'')
    +(L.length?'<button class="quiet" data-k="copy" id="copy">Copier la liste</button>':'')
-   +(sel.length||late?'<button class="quiet" data-k="all" id="all">Tout voir</button>':'');
+   +(sel.length||late?'<button class="quiet" data-k="all" id="all">Tout voir</button>':''));
   const now=day(0);
   $('list').innerHTML=quick&&!qt?'':L.slice(0,max).map(([i,x])=>{
-   if(quick){const on=(x.tags||[]).includes(qt);return `<li class="qk"><button data-t="${esc(i)}" data-k="t${esc(i)}" aria-pressed="${on}" style="--c:${color(qt)}"><i aria-hidden="true">${on?'✓':''}</i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button></li>`}const url=/^https:\/\//i.test(x.link||'')?x.link:'';
+   if(quick){const on=(x.tags||[]).includes(qt);return `<li class="qk"><button data-t="${esc(i)}" data-k="t${esc(i)}" aria-pressed="${on}" style="--c:${color(qt)}"><i aria-hidden="true">${on?'✓':''}</i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button>${sp==='musique'?pbtn(i,x):''}</li>`}const url=/^https:\/\//i.test(x.link||'')?x.link:'';
    return `<li class="${x.done?'done':''}"><label><input type="checkbox" data-c="${esc(i)}" data-k="c${esc(i)}" ${chk.has(i)?'checked':''} aria-label="Sélectionner ${esc(x.title)}"></label>
    <div class="t"><b>${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.title)}</a>`:esc(x.title)}</b><small>${esc([x.sub,x.place].filter(Boolean).join(', '))}</small>${x.date?`<small class="${!x.done&&x.date<now?'late':''}">${x.done?'Fait, échéance':x.date<now?'En retard, prévu':'Échéance'} le ${esc(fd(x.date))}</small>`:''}</div>
    <div class="tags">${(x.tags||[]).map(t=>`<span class="tag" style="--c:${color(t)}">${esc(t)}</span>`).join('')}</div>
-   <div class="row" style="gap:0">${x.date?`<button class="quiet" data-done="${esc(i)}" data-k="d${esc(i)}">${x.done?'Refaire':'Fait'}</button>`:''}<button class="quiet" data-e="${esc(i)}" data-k="e${esc(i)}" aria-label="Modifier ${esc(x.title)}">Modifier</button></div></li>`}).join('')
+   <div class="row" style="gap:0">${sp==='musique'?pbtn(i,x):''}${x.date?`<button class="quiet" data-done="${esc(i)}" data-k="d${esc(i)}">${x.done?'Refaire':'Fait'}</button>`:''}<button class="quiet" data-e="${esc(i)}" data-k="e${esc(i)}" aria-label="Modifier ${esc(x.title)}">Modifier</button></div></li>`}).join('')
    ||(ready?`<li style="display:block" class="empty">Rien ici pour le moment. ${sel.length>1&&!any?'Aucun élément n’est dans tous ces dossiers à la fois.':'Change de dossier ou ajoute un élément.'}</li>`:'');
   $('more').hidden=L.length<=max||(quick&&!qt);
   $('bulk').hidden=!chk.size;$('bn').textContent=chk.size+(chk.size>1?' sélectionnés':' sélectionné');
@@ -183,7 +223,7 @@ function open_(mode,id,saved){
   for(const f of FI)$('f-'+f).value=x?.[f]||'';$('f-files').value='';
   if(mode==='name'&&id)$('f-name').value=id;
   if(saved){D.tags=saved.tags;D.extra=saved.extra;for(const f of FI)$('f-'+f).value=saved.v[f]||''}
-  const t=TXT[sp];$('l1').textContent=t.l1;$('l2').textContent=t.l2;$('lh').textContent=t.lh;$('err').hidden=true;
+  const t=TXT[sp];$('l1').textContent=t.l1;$('l2').textContent=t.l2;$('lh').textContent=t.lh;$('fh').textContent=sp==='musique'?'Le son est gardé sur cet appareil, pour pouvoir écouter.':'Seuls les noms sont repris. Les fichiers restent chez toi.';$('f-files').accept=sp==='musique'?'audio/*':'';$('err').hidden=true;
   $('dt').textContent={one:id?'Modifier':sp==='admin'?'Ajouter un papier':'Ajouter une musique',list:'Coller une liste',bulk:'Ranger la sélection dans',name:id?'Modifier le dossier':'Nouveau dossier'}[mode];
   for(const m of['one','list','name'])document.querySelectorAll('.only-'+m).forEach(e=>e.hidden=mode!==m||(e.classList.contains('only-admin')&&sp!=='admin'));
   $('pickbox').hidden=mode==='name';$('del').hidden=!(id&&(mode==='one'||mode==='name'));$('del').textContent=mode==='name'?'Supprimer le dossier':'Supprimer';
@@ -194,9 +234,9 @@ const clean=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==''&&v!=nu
 async function submit(){
   takeNew();const v=Object.fromEntries(FI.map(f=>[f,$('f-'+f).value.trim()])),{mode,id,tags}=D,m=src();let ops=[],msg='';
   if(mode==='one'){if(!v.title)return fail('Il manque le nom.');if(v.link&&!/^https:\/\//i.test(v.link))return fail('Le lien doit commencer par https://');
-    const o=m.get(id);ops=[[id||uid(),clean({kind:'item',sp,title:v.title,sub:v.sub,date:v.date,place:v.place,link:v.link,tags,done:o?.done||false,at:o?.at||Date.now()})]];msg=id?'Modifié':'Ajouté'}
+    const o=m.get(id);ops=[[id||uid(),clean({kind:'item',sp,title:v.title,sub:v.sub,date:v.date,place:v.place,link:v.link,tags,fk:o&&sp==='musique'?akey(o):'',done:o?.done||false,at:o?.at||Date.now()})]];msg=id?'Modifié':'Ajouté'}
   if(mode==='list'){const have=new Set(isDemo()?[]:items().map(([,x])=>norm(x.title+'|'+(x.sub||''))));let dup=0;
-    for(const l of v.list.split('\n').map(s=>s.trim()).filter(Boolean)){const p=l.split(/\s+[-–—]\s+/),title=(p.length>1?p.slice(1).join(' - '):l).slice(0,300),sub=p.length>1?p[0].slice(0,300):'',k=norm(title+'|'+sub);if(have.has(k)){dup++;continue}have.add(k);ops.push([uid()+ops.length,clean({kind:'item',sp,title,sub,tags,at:Date.now()})])}
+    for(const l of v.list.split('\n').map(s=>s.trim()).filter(Boolean)){const{title,sub}=parse(l),k=norm(title+'|'+sub);if(have.has(k)){dup++;continue}have.add(k);ops.push([uid()+ops.length,clean({kind:'item',sp,title,sub,tags,at:Date.now()})])}
     if(!ops.length)return fail(dup?'Tout est déjà dans ton rangement.':'Colle au moins une ligne.');msg=ops.length+(ops.length>1?' ajoutés':' ajouté')+(dup?', '+dup+' déjà présents ignorés':'')}
   if(mode==='bulk'){if(!tags.length)return fail('Choisis au moins un dossier.');ops=[...chk].map(i=>[i,{...m.get(i),tags:[...new Set([...m.get(i).tags||[],...tags])]}]);msg='Rangé';chk.clear()}
   if(mode==='name'){const n=v.name;if(!n)return fail('Il manque le nom.');if((isDemo()&&!id?[]:folders()).some(f=>norm(f[0])===norm(n)&&f[0]!==id))return fail('Ce dossier existe déjà.');
@@ -207,29 +247,39 @@ $('form').onsubmit=e=>{e.preventDefault();submit()};
 $('cancel').onclick=()=>$('dlg').close();$('dlg').onclose=()=>{D=null};
 $('newf').onclick=takeNew;$('f-new').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){e.preventDefault();takeNew()}};
 $('pick').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const t=b.dataset.p;D.tags=D.tags.includes(t)?D.tags.filter(x=>x!==t):[...D.tags,t];b.setAttribute('aria-pressed',D.tags.includes(t))};
-$('f-files').onchange=e=>{const n=[...e.target.files].map(f=>f.name.replace(/\.[^.]{1,5}$/,'').replace(/_/g,' '));$('f-list').value=[$('f-list').value.trim(),...n].filter(Boolean).join('\n')};
+$('f-files').onchange=e=>{const F=[...e.target.files],n=F.map(f=>fname(f.name));if(sp==='musique')attach(F.map(f=>[akey(parse(fname(f.name))),f]));$('f-list').value=[$('f-list').value.trim(),...n].filter(Boolean).join('\n')};
 $('del').onclick=()=>{const{mode,id}=D;$('dlg').close();
   if(mode==='one')return change([[id,null]],'Supprimé');
   sel=[];change(mine().flatMap(([i,x])=>x.kind==='dossier'?x.name===id?[[i,null]]:[]:(x.tags||[]).includes(id)?[[i,{...x,tags:x.tags.filter(t=>t!==id)}]]:[]),'Dossier supprimé, son contenu est gardé')};
 document.querySelector('.sp').onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;sp=b.dataset.sp;quick=false;sel=[];chk.clear();late=false;max=200;q=$('q').value='';try{localStorage.setItem('rangement',JSON.stringify({sp}))}catch{}render()};
 $('folders').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='nf')return open_('name');const t=b.dataset.f;max=200;if(quick){if(t){sel=[t];render()}return}
   sel=t===''?(sel[0]===''?[]:['']):sel.includes(t)?sel.filter(x=>x!==t):[...sel.filter(Boolean),t];render()};
-$('tools').onclick=async e=>{const i=e.target.id;if(i==='any')any=!any;else if(i==='ren')return open_('name',sel[0]);else if(i==='late')late=!late;else if(i==='all'){sel=[];late=false}
+$('tools').onclick=async e=>{const i=e.target.id;if(i==='pa')return startAt();if(i==='any')any=!any;else if(i==='ren')return open_('name',sel[0]);else if(i==='late')late=!late;else if(i==='all'){sel=[];late=false}
   else if(i==='copy'){const t=found().map(([,x])=>[x.sub,x.title].filter(Boolean).join(' - ')).join('\n');try{await navigator.clipboard.writeText(t);say('Liste copiée')}catch{say('La copie a été refusée par le navigateur.')}return}else return;render()};
-$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)return tap(b.dataset.t);if(b.dataset.e)open_('one',b.dataset.e);else if(b.dataset.done){const i=b.dataset.done,x=src().get(i);change([[i,{...x,done:!x.done}]],x.done?'Remis à faire':'Marqué comme fait')}};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)return tap(b.dataset.t);
+  if(b.dataset.play){const i=b.dataset.play,x=all(i);if(cur===i&&au.getAttribute('src'))return au.paused?au.play():au.pause();if(HAS.has(akey(x)))return startAt(i);
+    if(i.startsWith('demo'))return say('Cet exemple n’a pas de son. Clique sur Ranger vite, choisis un dossier, puis Choisir des fichiers.');want=i;return $('afile').click()}if(b.dataset.e)open_('one',b.dataset.e);else if(b.dataset.done){const i=b.dataset.done,x=src().get(i);change([[i,{...x,done:!x.done}]],x.done?'Remis à faire':'Marqué comme fait')}};
 // Mode rapide : un clic range ou retire. Les ecritures d'un meme element se suivent.
 function tap(i){const t=sel[0],go=()=>{const x=src().get(i);if(!x)return;const T=x.tags||[];return write([[i,{...x,tags:T.includes(t)?T.filter(y=>y!==t):[...T,t]}]])};
   const p=busy.has(i)?busy.get(i).then(go):Promise.resolve(go());busy.set(i,p);p.finally(()=>{if(busy.get(i)===p)busy.delete(i)})}
 $('qk').onclick=()=>{quick=true;late=false;chk.clear();sel=sel.filter(Boolean).slice(0,1);render()};
 $('qend').onclick=()=>{quick=false;q=$('q').value='';render()};
 $('qf').onclick=()=>{$('qfiles').accept=sp==='musique'?'audio/*':'';$('qfiles').click()};
-$('qfiles').onchange=e=>{const t=sel[0],names=[...e.target.files].map(f=>f.name.replace(/\.[^.]{1,5}$/,'').replace(/_/g,' ').replace(/^\d{1,3}\s*[-.)]\s*/,'').trim()).filter(Boolean);e.target.value='';if(!names.length||!t)return;
-  const was=isDemo(),have=new Map(was?[]:items().map(([i,x])=>[norm(x.title+'|'+(x.sub||'')),i])),ops=new Map();
+$('qfiles').onchange=e=>{const t=sel[0],F=[...e.target.files],names=F.map(f=>fname(f.name)).filter(Boolean);e.target.value='';if(!names.length||!t)return;
+  if(sp==='musique')attach(F.map(f=>[akey(parse(fname(f.name))),f]));
+  const was=isDemo(),have=new Map(was?[]:items().map(([i,x])=>[akey(x),i])),ops=new Map();
   if(was)for(const[n]of folders())ops.set(uid()+ops.size,{kind:'dossier',sp,name:n});
-  let c=0;for(const l of names){const p=l.split(/\s+[-–—]\s+/),title=(p.length>1?p.slice(1).join(' - '):l).slice(0,300),sub=p.length>1?p[0].slice(0,300):'',k=norm(title+'|'+sub),i=have.get(k);
+  let c=0;for(const l of names){const{title,sub}=parse(l),k=norm(title+'|'+sub),i=have.get(k);
     if(i){const x=ops.get(i)||src().get(i);if(x&&!(x.tags||[]).includes(t)){ops.set(i,{...x,tags:[...x.tags||[],t]});c++}}else{const n=uid()+ops.size;have.set(k,n);ops.set(n,clean({kind:'item',sp,title,sub,tags:[t],at:Date.now()}));c++}}
   c?change([...ops],c+(c>1?' rangés':' rangé')+' dans « '+t+' »'):say('Déjà dans ce dossier')};
 $('list').onchange=e=>{const i=e.target.dataset.c;if(i){e.target.checked?chk.add(i):chk.delete(i);render()}};
+$('afile').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length||!want)return;const x=all(want),i=want;want=null;
+  await attach(F.length===1?[[akey(x),F[0]]]:F.map(f=>[akey(parse(fname(f.name))),f]));HAS.has(akey(x))?startAt(i):say('Aucun de ces fichiers ne porte le nom de ce morceau. Choisis-en un seul.')};
+$('pp').onclick=()=>au.paused?au.play():au.pause();$('nx').onclick=()=>step(1);$('pv').onclick=()=>step(-1);
+$('seek').oninput=e=>{if(isFinite(au.duration))au.currentTime=e.target.value/1000*au.duration};
+$('shuf').onclick=()=>{shuffle=!shuffle;$('shuf').setAttribute('aria-pressed',shuffle);if(shuffle)queue=[cur,...mix(queue.filter(x=>x!==cur))];else{const o=line();if(o.includes(cur))queue=o}};
+$('px').onclick=()=>{turn++;au.pause();au.removeAttribute('src');cur=null;$('player').hidden=true;render()};
+try{const m=navigator.mediaSession;m.setActionHandler('nexttrack',()=>step(1));m.setActionHandler('previoustrack',()=>step(-1))}catch{}
 $('q').oninput=e=>{q=e.target.value;max=200;render()};$('more').onclick=()=>{max+=200;render()};
 $('add').onclick=()=>open_('one');$('paste').onclick=()=>open_('list');
 $('bfile').onclick=()=>open_('bulk');$('bno').onclick=()=>{chk.clear();render()};
@@ -248,7 +298,7 @@ const go=()=>{const first=!ready;ready=true;if(first&&keep)sel=keep.sel||[];if(f
   try{const c=window.claude;const[d,u]=c?.use?await Promise.all([c.use('db'),c.use('user')]):[];const id=await u?.id?.();
     if(!d||!id){clearTimeout(slow);mem=true;return go()}
     db=d;base='data/users/'+id;
-    db.collection(base).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty&&!ready)return;clearTimeout(slow);own=new Map(s.docs.map(x=>[x.id,x.data()]).filter(([,x])=>x&&TXT[x.sp]));go()},
+    db.collection(base).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty&&!ready)return;clearTimeout(slow);own=new Map(s.docs.map(x=>[x.id,x.data()]).filter(([,x])=>x&&TXT[x.sp]));go();if(!s.metadata.fromCache)purge()},
       ()=>{clearTimeout(slow);$('note').hidden=false;$('note').textContent='Connexion au rangement perdue. Recharge la page pour continuer.';$('add').disabled=$('paste').disabled=true});
   }catch{clearTimeout(slow);if(!db){mem=true;go()}}
 })();
