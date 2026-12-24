@@ -7,6 +7,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#191610);--ink:light-dark(#221c0c,#f6efdc);--soft:light-dark(#645b45,#b9ae94);--line:light-dark(#ddd6c4,#40392a);--desk:light-dark(#ffd24a,#4a3806);--btn:light-dark(#221c0c,#f6efdc);--btnink:light-dark(#fff,#191610);--red:light-dark(#b3261e,#ff9c90)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@supports not (color:light-dark(#fff,#000)){:root{--bg:#fff;--ink:#221c0c;--soft:#645b45;--line:#ddd6c4;--desk:#ffd24a;--btn:#221c0c;--btnink:#fff;--red:#b3261e}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
 .w{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}
@@ -14,7 +15,7 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;letter-spacing:-.02e
 h2{font-size:22px;line-height:1.2;margin:0}p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:8px;border:1.5px solid currentColor;background:none;padding:6px 14px}
-button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700}
+button:active{transform:scale(.96)}button:disabled{opacity:.45;cursor:default}button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700}
 button.quiet{border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-inline:8px}
 input:not([type=checkbox]),textarea{width:100%;min-height:44px;border:1.5px solid var(--soft);border-radius:8px;background:var(--bg);padding:8px 12px}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
@@ -32,7 +33,8 @@ header{background:var(--desk);padding-block:24px 32px}
 .f b{font-size:18px;line-height:1.15;overflow-wrap:anywhere}.f span{font-size:26px;font-weight:700;line-height:1}
 .f[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 0 0 3px var(--ink),0 9px 0 #0003}
 .f.new{background:none;box-shadow:none;border:2px dashed var(--ink);color:var(--ink);justify-content:center;align-items:center;font-weight:700}.f.new::before{display:none}
-@media(max-width:420px){#folders{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){header{padding-block:14px 18px}.top{margin-bottom:8px;gap:8px;align-items:center}h1{font-size:28px}#folders{grid-template-columns:1fr 1fr;gap:16px 10px}.f{min-height:52px;flex-direction:row;align-items:center;gap:8px;padding:6px 10px}.f b{font-size:16px}.f span{font-size:18px}.f[aria-pressed=true]{transform:none}.sp button{padding-inline:10px}}
+button{touch-action:manipulation}
 </style>
 <header><div class="w">
 <div class="top"><h1>Rangement</h1><div class="sp" role="group" aria-label="Espace"><button data-sp="musique">Musiques</button><button data-sp="admin">Administratif</button></div></div>
@@ -64,7 +66,7 @@ main{padding-block:22px 200px}
 </style>
 <main class="w">
 <div class="bar"><input id="q" type="search" aria-label="Chercher" autocomplete="off"><button class="main" id="qk">Ranger vite</button><button id="paste">Coller une liste</button><button id="add">Ajouter</button></div>
-<p id="note" role="status">Chargement de ton rangement…</p>
+<p id="note" role="status"><b>Si rien ne bouge, tu regardes seulement un aperçu.</b> Ouvre cette page dans Chrome ou Safari, ou depuis Claude.</p>
 <div id="quick" class="row" hidden><b id="qt"></b><div class="row"><button id="qf">Choisir des fichiers</button><button class="quiet" id="qend">Terminé</button></div><input id="qfiles" type="file" multiple hidden></div>
 <div class="head"><h2 id="title"></h2><div class="row" id="tools"></div></div>
 <ul id="list"></ul><p style="padding-top:12px"><button id="more" hidden>Afficher la suite</button></p>
@@ -117,7 +119,12 @@ ex('admin',"Facture d'électricité",'Fournisseur',['Logement','Justificatif de 
 ex('admin','Contrôle technique','Garage',['Voiture','À renouveler'],{date:day(-3),place:'Boîte à gants'}),
 ex('admin','Bail signé','Propriétaire',['Logement','À garder longtemps'],{place:'Classeur bleu'})
 ].map((x,i)=>['demo'+i,{...x,at:i}]));
-let own=new Map(),db=null,base='',ready=false,mem=false,sp='musique',sel=[],any=false,q='',late=false,max=200,chk=new Set(),D=null,last=null,tt,quick=false;const busy=new Map();
+let own=new Map(),db=null,base='',ready=false,conn='wait',sp='musique',sel=[],any=false,q='',late=false,max=200,chk=new Set(),D=null,last=null,tt,quick=false,cross=false,srv=new Map(),seq=0,down=false,dirty=false,dt;const busy=new Map(),pend=new Map();
+// Copie locale : la page marche tout de suite, meme sans connexion. 'wait' = changements pas encore envoyes
+const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'[]');localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?[]:false}};
+let kept=true;const wait=new Map(ls('rangement-attente'));srv=new Map(ls('rangement-copie'));
+const merge=()=>{own=new Map(srv);for(const[i,v]of wait)v?own.set(i,v):own.delete(i);for(const[i,p]of pend)p.v?own.set(i,p.v):own.delete(i)};
+const paint=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};
 try{const s=JSON.parse(localStorage.getItem('rangement')||'{}');if(TXT[s.sp])sp=s.sp}catch{}
 const isDemo=()=>ready&&![...own.values()].some(x=>x.sp===sp);
 const src=()=>!ready?new Map():isDemo()?demo:own;
@@ -133,12 +140,17 @@ const fd=d=>{const[a,b,c]=d.split('-');return new Date(a,b-1,c).toLocaleDateStri
 async function write(ops){
   if(!ops.length)return true;
   if(isDemo()&&ops.every(([i])=>demo.has(i))){for(const[i,v]of ops)v?demo.set(i,v):demo.delete(i);render();return true}
-  if(!db){for(const[i,v]of ops)v?own.set(i,v):own.delete(i);render();return true}
-  let k=0,bad=null;const run=async()=>{while(k<ops.length&&!bad){const[i,v]=ops[k++];const go=()=>v?db.doc(base+'/'+i).set(v):db.doc(base+'/'+i).delete();
-    try{await go()}catch(e){if(e?.code==='unavailable'||e?.code==='resource_exhausted'){await new Promise(r=>setTimeout(r,1500+Math.random()*1000));try{await go()}catch(e2){bad=e2}}else bad=e}
-    if(ops.length>20&&!bad)say('Enregistrement : '+k+' sur '+ops.length)}};
+  if(conn!=='on'){for(const[i,v]of ops)wait.set(i,v);kept=ls('rangement-attente',[...wait]);merge();render();return true}
+  // L'ecran change tout de suite, la sauvegarde suit
+  const n=++seq;for(const[i,v]of ops)pend.set(i,{v,n});merge();render();
+  let k=0,bad=null;const run=async()=>{while(k<ops.length&&!bad){const[i,v]=ops[k++],go=()=>v?db.doc(base+'/'+i).set(v):db.doc(base+'/'+i).delete();
+    const job=(busy.get(i)||Promise.resolve()).then(async()=>{try{await go()}catch(e){if(e?.code!=='unavailable'&&e?.code!=='resource_exhausted')throw e;await new Promise(r=>setTimeout(r,1500+Math.random()*1000));await go()}});
+    const quiet=job.catch(()=>{});busy.set(i,quiet);
+    try{await job;v?srv.set(i,v):srv.delete(i);setTimeout(()=>{if(pend.get(i)?.n===n){pend.delete(i);merge();render()}},4000)}catch(e){bad=e}
+    if(busy.get(i)===quiet)busy.delete(i);
+    if(ops.length>20&&!bad&&k%10===0)say('Enregistrement : '+k+' sur '+ops.length)}};
   await Promise.all([run(),run(),run()]);
-  if(bad){say(bad.code==='quota_exceeded'?"L'espace est plein : supprime des éléments avant d'en ajouter.":"Tout n'a pas pu être enregistré. Vérifie la connexion et réessaie.");return false}
+  if(bad){for(const[i]of ops)if(pend.get(i)?.n===n)pend.delete(i);merge();render();say(bad.code==='quota_exceeded'?"L'espace est plein : supprime des éléments avant d'en ajouter.":"Tout n'a pas pu être enregistré. Vérifie la connexion et réessaie.");return false}
   if(ops.length>20)say(ops.length+' éléments enregistrés');return true}
 function say(m,back){last=back||null;$('toast').firstElementChild.textContent=m;$('undo').hidden=!back;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,back?9000:4500)}
 // Audio : garde sur cet appareil (IndexedDB), jamais envoye en ligne
@@ -167,10 +179,10 @@ async function play(i){const x=all(i);if(!x)return;const n=++turn;let f=MEM.get(
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const line=()=>found().filter(([,x])=>HAS.has(akey(x))).map(x=>x[0]);
 function startAt(i){queue=line();if(shuffle)queue=mix(queue);if(i){if(shuffle)queue=[i,...queue.filter(x=>x!==i)]}else i=queue[0];if(i)play(i)}
-function step(d){const q=queue.filter(i=>all(i)&&HAS.has(akey(all(i)))),k=q.indexOf(cur);queue=q;if(d<0&&au.currentTime>4){au.currentTime=0;return}const n=q[k+d];if(n)play(n);else if(d>0){au.pause();au.currentTime=0}}
+function step(d,auto){const q=queue.filter(i=>all(i)&&HAS.has(akey(all(i)))),k=q.indexOf(cur);queue=q;if(d<0&&au.currentTime>4){au.currentTime=0;return}const n=q[k+d];if(n)play(n);else if(d<0)au.currentTime=0;else if(!auto&&q.length)play(q[0])}
 const mm=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
 const state=()=>{$('pp').innerHTML=au.paused?PLAY:PAUSE;$('pp').setAttribute('aria-label',au.paused?'Lecture':'Pause');render()};
-au.onplay=au.onpause=state;au.onended=()=>step(1);
+au.onplay=au.onpause=state;au.onended=()=>step(1,true);
 au.ontimeupdate=au.onloadedmetadata=()=>{$('p0').textContent=mm(au.currentTime);$('p1').textContent=mm(au.duration);if(isFinite(au.duration))$('seek').value=au.currentTime/au.duration*1000||0};
 au.onerror=()=>{if(au.getAttribute('src'))say('Ce navigateur ne sait pas lire ce fichier.')};
 async function change(ops,msg){const m=src(),back=ops.map(([i])=>[i,m.get(i)||null]);if(await write(ops)&&msg)say(msg,back)}
@@ -182,32 +194,33 @@ function found(){const n=norm(q).split(/\s+/).filter(Boolean),now=day(0);
     const h=norm([x.title,x.sub,x.place,...T].join(' '));return n.every(w=>h.includes(w))})
   .sort(([,a],[,b])=>sp==='admin'&&(a.done?1:0)-(b.done?1:0)||sp==='admin'&&(a.date||'9')!==(b.date||'9')&&((a.date||'9')<(b.date||'9')?-1:1)||String(a.title).localeCompare(String(b.title),'fr'))}
 function render(){
+  if(down){dirty=true;return}dirty=false;
   const act=document.activeElement?.dataset?.k,F=folders(),names=F.map(f=>f[0]);
   sel=sel.filter(t=>t===''||names.includes(t));const ids=new Set(items().map(x=>x[0]));for(const c of chk)if(!ids.has(c))chk.delete(c);
   document.querySelectorAll('[data-sp]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sp===sp));
   const none=items().filter(([,x])=>!(x.tags||[]).length).length;
-  $('folders').innerHTML=F.map(([t,n],i)=>`<button class="f" data-k="f${esc(t)}" data-f="${esc(t)}" style="--c:${COL[i%COL.length]}" aria-pressed="${sel.includes(t)}"><b>${esc(t)}</b><span>${n}</span></button>`).join('')
-   +(none?`<button class="f" data-k="none" data-f="" style="--c:#d9d4c7" aria-pressed="${sel[0]===''}"><b>Pas encore rangé</b><span>${none}</span></button>`:'')+(ready?'<button class="f new" data-k="new" id="nf">Nouveau dossier</button>':'');
+  paint($('folders'),F.map(([t,n],i)=>`<button class="f" data-k="f${esc(t)}" data-f="${esc(t)}" style="--c:${COL[i%COL.length]}" aria-pressed="${sel.includes(t)}"><b>${esc(t)}</b><span>${n}</span></button>`).join('')
+   +(none?`<button class="f" data-k="none" data-f="" style="--c:#d9d4c7" aria-pressed="${sel[0]===''}"><b>Pas encore rangé</b><span>${none}</span></button>`:'')+(ready?'<button class="f new" data-k="new" id="nf">Nouveau dossier</button>':''));
   $('q').placeholder=TXT[sp].q;$('add').disabled=$('paste').disabled=!ready;
-  if(ready)$('note').textContent=isDemo()?'Exemples pour essayer. Ils disparaissent dès ton premier ajout.':mem?"Enregistrement indisponible ici : ce que tu ajoutes sera perdu à la fermeture.":'';
+  if(ready)$('note').textContent=isDemo()?'Exemples pour essayer. Ils disparaissent dès ton premier ajout.':!kept?'Attention : ce téléphone ou ce navigateur refuse de garder tes ajouts. Ils seront perdus à la fermeture.':conn==='wait'?'Connexion à ta sauvegarde en ligne…':conn==='local'?'Gardé sur cet appareil seulement (pas de sauvegarde en ligne ici).':'';
   $('note').hidden=!$('note').textContent;
   const L=ready?found():[];
   const qt=quick?sel[0]:'';$('quick').hidden=!quick;$('qk').hidden=quick;$('qt').textContent=qt?'« '+qt+' » : clique sur ce que tu veux y mettre':"Choisis d'abord un dossier au-dessus";$('qf').hidden=!qt;
   $('quick').style.setProperty('--qc',qt?color(qt):'var(--desk)');$('quick').style.setProperty('--qi',qt?'#221c0c':'var(--ink)');$('qk').disabled=!ready;
   $('title').textContent=quick?(qt?mine().filter(([,x])=>(x.tags||[]).includes(qt)).length+' dans ce dossier, sur '+items().length:''):ready?(sel.length?(sel[0]===''?'Pas encore rangé':sel.join(any?' ou ':' + ')):TXT[sp].all)+' ('+L.length+')':'';
-  $('tools').innerHTML=(sp==='musique'&&L.some(([,x])=>HAS.has(akey(x)))&&!quick?'<button class="main" data-k="pa" id="pa">Tout écouter</button>':'')+(quick?'':(sel.length>1?`<button data-k="any" id="any">${any?'Croiser : dans tous':'Élargir : dans au moins un'}</button>`:'')
+  paint($('tools'),(sp==='musique'&&L.some(([,x])=>HAS.has(akey(x)))&&!quick?'<button class="main" data-k="pa" id="pa">Tout écouter</button>':'')+(quick?'':(sel.length&&sel[0]&&folders().length>1?`<button data-k="cross" id="cross" ${cross?'class="main"':''} aria-pressed="${cross}">Croiser des dossiers</button>`:'')+(sel.length>1?`<button data-k="any" id="any">${any?'Croiser : dans tous':'Élargir : dans au moins un'}</button>`:'')
    +(sel.length===1&&sel[0]?'<button class="quiet" data-k="ren" id="ren">Modifier le dossier</button>':'')
    +(sp==='admin'&&ready?`<button data-k="late" id="late" aria-pressed="${late}" ${late?'class="main"':''}>Échéances à 30 jours</button>`:'')
    +(L.length?'<button class="quiet" data-k="copy" id="copy">Copier la liste</button>':'')
-   +(sel.length||late?'<button class="quiet" data-k="all" id="all">Tout voir</button>':''));
+   +(sel.length||late?'<button class="quiet" data-k="all" id="all">Tout voir</button>':'')));
   const now=day(0);
-  $('list').innerHTML=quick&&!qt?'':L.slice(0,max).map(([i,x])=>{
+  paint($('list'),quick&&!qt?'':L.slice(0,max).map(([i,x])=>{
    if(quick){const on=(x.tags||[]).includes(qt);return `<li class="qk"><button data-t="${esc(i)}" data-k="t${esc(i)}" aria-pressed="${on}" style="--c:${color(qt)}"><i aria-hidden="true">${on?'✓':''}</i><span class="t"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button>${sp==='musique'?pbtn(i,x):''}</li>`}const url=/^https:\/\//i.test(x.link||'')?x.link:'';
    return `<li class="${x.done?'done':''}"><label><input type="checkbox" data-c="${esc(i)}" data-k="c${esc(i)}" ${chk.has(i)?'checked':''} aria-label="Sélectionner ${esc(x.title)}"></label>
    <div class="t"><b>${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.title)}</a>`:esc(x.title)}</b><small>${esc([x.sub,x.place].filter(Boolean).join(', '))}</small>${x.date?`<small class="${!x.done&&x.date<now?'late':''}">${x.done?'Fait, échéance':x.date<now?'En retard, prévu':'Échéance'} le ${esc(fd(x.date))}</small>`:''}</div>
    <div class="tags">${(x.tags||[]).map(t=>`<span class="tag" style="--c:${color(t)}">${esc(t)}</span>`).join('')}</div>
    <div class="row" style="gap:0">${sp==='musique'?pbtn(i,x):''}${x.date?`<button class="quiet" data-done="${esc(i)}" data-k="d${esc(i)}">${x.done?'Refaire':'Fait'}</button>`:''}<button class="quiet" data-e="${esc(i)}" data-k="e${esc(i)}" aria-label="Modifier ${esc(x.title)}">Modifier</button></div></li>`}).join('')
-   ||(ready?`<li style="display:block" class="empty">Rien ici pour le moment. ${sel.length>1&&!any?'Aucun élément n’est dans tous ces dossiers à la fois.':'Change de dossier ou ajoute un élément.'}</li>`:'');
+   ||(ready?`<li style="display:block" class="empty">Rien ici pour le moment. ${sel.length>1&&!any?'Aucun élément n’est dans tous ces dossiers à la fois.':'Change de dossier ou ajoute un élément.'}</li>`:''));
   $('more').hidden=L.length<=max||(quick&&!qt);
   $('bulk').hidden=!chk.size;$('bn').textContent=chk.size+(chk.size>1?' sélectionnés':' sélectionné');
   $('bout').hidden=!(sel.length===1&&sel[0]);$('bout').textContent='Retirer de « '+sel[0]+' »';
@@ -251,18 +264,17 @@ $('f-files').onchange=e=>{const F=[...e.target.files],n=F.map(f=>fname(f.name));
 $('del').onclick=()=>{const{mode,id}=D;$('dlg').close();
   if(mode==='one')return change([[id,null]],'Supprimé');
   sel=[];change(mine().flatMap(([i,x])=>x.kind==='dossier'?x.name===id?[[i,null]]:[]:(x.tags||[]).includes(id)?[[i,{...x,tags:x.tags.filter(t=>t!==id)}]]:[]),'Dossier supprimé, son contenu est gardé')};
-document.querySelector('.sp').onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;sp=b.dataset.sp;quick=false;sel=[];chk.clear();late=false;max=200;q=$('q').value='';try{localStorage.setItem('rangement',JSON.stringify({sp}))}catch{}render()};
+document.querySelector('.sp').onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;sp=b.dataset.sp;quick=cross=false;sel=[];chk.clear();late=false;max=200;q=$('q').value='';try{localStorage.setItem('rangement',JSON.stringify({sp}))}catch{}render()};
 $('folders').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='nf')return open_('name');const t=b.dataset.f;max=200;if(quick){if(t){sel=[t];render()}return}
-  sel=t===''?(sel[0]===''?[]:['']):sel.includes(t)?sel.filter(x=>x!==t):[...sel.filter(Boolean),t];render()};
-$('tools').onclick=async e=>{const i=e.target.id;if(i==='pa')return startAt();if(i==='any')any=!any;else if(i==='ren')return open_('name',sel[0]);else if(i==='late')late=!late;else if(i==='all'){sel=[];late=false}
+  sel=t===''?(sel[0]===''?[]:['']):sel.includes(t)?sel.filter(x=>x!==t):cross?[...sel.filter(Boolean),t]:[t];if(!sel.length)cross=false;render()};
+$('tools').onclick=async e=>{const i=e.target.id;if(i==='pa')return startAt();if(i==='cross'){cross=!cross;if(!cross)sel=sel.slice(-1)}else if(i==='any')any=!any;else if(i==='ren')return open_('name',sel[0]);else if(i==='late')late=!late;else if(i==='all'){sel=[];late=cross=false}
   else if(i==='copy'){const t=found().map(([,x])=>[x.sub,x.title].filter(Boolean).join(' - ')).join('\n');try{await navigator.clipboard.writeText(t);say('Liste copiée')}catch{say('La copie a été refusée par le navigateur.')}return}else return;render()};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)return tap(b.dataset.t);
   if(b.dataset.play){const i=b.dataset.play,x=all(i);if(cur===i&&au.getAttribute('src'))return au.paused?au.play():au.pause();if(HAS.has(akey(x)))return startAt(i);
     if(i.startsWith('demo'))return say('Cet exemple n’a pas de son. Clique sur Ranger vite, choisis un dossier, puis Choisir des fichiers.');want=i;return $('afile').click()}if(b.dataset.e)open_('one',b.dataset.e);else if(b.dataset.done){const i=b.dataset.done,x=src().get(i);change([[i,{...x,done:!x.done}]],x.done?'Remis à faire':'Marqué comme fait')}};
 // Mode rapide : un clic range ou retire. Les ecritures d'un meme element se suivent.
-function tap(i){const t=sel[0],go=()=>{const x=src().get(i);if(!x)return;const T=x.tags||[];return write([[i,{...x,tags:T.includes(t)?T.filter(y=>y!==t):[...T,t]}]])};
-  const p=busy.has(i)?busy.get(i).then(go):Promise.resolve(go());busy.set(i,p);p.finally(()=>{if(busy.get(i)===p)busy.delete(i)})}
-$('qk').onclick=()=>{quick=true;late=false;chk.clear();sel=sel.filter(Boolean).slice(0,1);render()};
+function tap(i){const t=sel[0],x=src().get(i);if(!x||!t)return;const T=x.tags||[];write([[i,{...x,tags:T.includes(t)?T.filter(y=>y!==t):[...T,t]}]])}
+$('qk').onclick=()=>{quick=true;late=cross=false;chk.clear();sel=sel.filter(Boolean).slice(0,1);render()};
 $('qend').onclick=()=>{quick=false;q=$('q').value='';render()};
 $('qf').onclick=()=>{$('qfiles').accept=sp==='musique'?'audio/*':'';$('qfiles').click()};
 $('qfiles').onchange=e=>{const t=sel[0],F=[...e.target.files],names=F.map(f=>fname(f.name)).filter(Boolean);e.target.value='';if(!names.length||!t)return;
@@ -288,19 +300,28 @@ $('bout').onclick=()=>{const t=sel[0],m=src(),o=[...chk].map(i=>[i,{...m.get(i),
 $('undo').onclick=()=>{const b=last;$('toast').hidden=true;if(b){last=null;
   if(b.every(([i])=>i.startsWith('demo'))){for(const[i,v]of b)v&&demo.set(i,v);render()}else write(b)}};
 
+// Ne jamais redessiner un bouton pendant qu'on appuie dessus : le clic serait perdu
+const up=()=>{clearTimeout(dt);down=false;if(dirty)render()};
+addEventListener('pointerdown',()=>{down=true;clearTimeout(dt);dt=setTimeout(up,1500)},true);
+addEventListener('click',()=>{clearTimeout(dt);down=false;setTimeout(()=>dirty&&render())},true);
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{clearTimeout(dt);dt=setTimeout(up,80)},true);
+
 const hot=window.claude?.hot;let keep=null;
-hot?.snapshot?.(()=>({sp,sel,any,q,late,quick,d:$('dlg').open&&D?{mode:D.mode,id:D.id,tags:D.tags,extra:D.extra,chk:[...chk],v:Object.fromEntries(FI.map(f=>[f,$('f-'+f).value]))}:null}));
-const start=s=>{if(TXT[s?.sp]){sp=s.sp;sel=s.sel||[];any=!!s.any;late=!!s.late;quick=!!s.quick;q=$('q').value=s.q||'';keep=s}render()};
-hot?.ready?hot.ready(start):start(hot?.data);
-const go=()=>{const first=!ready;ready=true;if(first&&keep)sel=keep.sel||[];if(first&&keep?.d){(keep.d.chk||[]).forEach(i=>chk.add(i));render();open_(keep.d.mode,keep.d.id,keep.d)}else render()};
+hot?.snapshot?.(()=>({sp,sel,any,q,late,quick,cross,d:$('dlg').open&&D?{mode:D.mode,id:D.id,tags:D.tags,extra:D.extra,chk:[...chk],v:Object.fromEntries(FI.map(f=>[f,$('f-'+f).value]))}:null}));
+const start=s=>{if(TXT[s?.sp]){sp=s.sp;sel=s.sel||[];any=!!s.any;late=!!s.late;quick=!!s.quick;cross=!!s.cross;q=$('q').value=s.q||'';keep=s}render()};
+const go=()=>{const first=!ready;ready=true;if(first&&keep?.d){(keep.d.chk||[]).forEach(i=>chk.add(i));render();open_(keep.d.mode,keep.d.id,keep.d)}else render()};
+merge();const begin=s=>{start(s);go()};
+hot?.ready?hot.ready(begin):begin(hot?.data);setTimeout(()=>ready||go(),700);
+const alone=()=>{if(conn==='on')for(const[i,p]of pend)wait.set(i,p.v);conn='local';db=null;kept=ls('rangement-attente',[...wait])||!wait.size;merge();if(ready)render()};
+async function flush(){const ops=[...wait];if(!ops.length)return;const n=new Map(wait);wait.clear();if(await write(ops))ls('rangement-attente',[...wait]);else{for(const[i,v]of n)if(!wait.has(i))wait.set(i,v);merge();render()}}
 (async()=>{
-  const slow=setTimeout(()=>{if(!ready)$('note').textContent='Le chargement prend plus de temps que prévu. Ton rangement apparaîtra ici dès que possible.'},10000);
-  try{const c=window.claude;const[d,u]=c?.use?await Promise.all([c.use('db'),c.use('user')]):[];const id=await u?.id?.();
-    if(!d||!id){clearTimeout(slow);mem=true;return go()}
-    db=d;base='data/users/'+id;
-    db.collection(base).onSnapshot(s=>{if(s.metadata.fromCache&&s.empty&&!ready)return;clearTimeout(slow);own=new Map(s.docs.map(x=>[x.id,x.data()]).filter(([,x])=>x&&TXT[x.sp]));go();if(!s.metadata.fromCache)purge()},
-      ()=>{clearTimeout(slow);$('note').hidden=false;$('note').textContent='Connexion au rangement perdue. Recharge la page pour continuer.';$('add').disabled=$('paste').disabled=true});
-  }catch{clearTimeout(slow);if(!db){mem=true;go()}}
+  try{const c=window.claude;if(!c?.use)return alone();const slow=setTimeout(()=>{if(conn==='wait'){conn='local';render()}},10000);
+    const[d,u]=await Promise.all([c.use('db'),c.use('user')]),id=await u?.id?.();if(!d||!id){clearTimeout(slow);return alone()}
+    const path='data/users/'+id;
+    d.collection(path).onSnapshot(s=>{if(s.metadata.fromCache&&conn!=='on')return;clearTimeout(slow);const first=conn!=='on';db=d;base=path;conn='on';
+      srv=new Map(s.docs.map(x=>[x.id,x.data()]).filter(([,x])=>x&&TXT[x.sp]));merge();if(!s.metadata.fromCache)ls('rangement-copie',[...srv]);if(ready)render();
+      if(first){flush();purge()}},()=>{clearTimeout(slow);alone()});
+  }catch{alone()}
 })();
 }
 </script></body></html>
